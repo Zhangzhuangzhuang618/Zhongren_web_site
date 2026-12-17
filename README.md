@@ -73,6 +73,8 @@ composer install --no-dev --optimize-autoloader
 
 ### 3. 配置数据库
 
+新闻与案例编辑台需要在备份后执行 `scripts/migrate-editor.php`，并保留与数据库同级的 `editor-media/`。详见 [第一期发布后台说明](docs/EDITOR_PHASE1.md)、[第二期素材及搜索工具](docs/EDITOR_PHASE2.md) 和 [第三期发布协作](docs/EDITOR_PHASE3.md)。二期还需 PHP GD / WebP。三期功能默认关闭，定时发布需另配服务器调度。
+
 默认配置直接使用 `data/demo.sqlite`。正式上线前应修改 `app/config/site.php` 中的后台密码哈希，并按需配置 GEO 发布令牌、百度推送接口和邮件服务。
 
 ```php

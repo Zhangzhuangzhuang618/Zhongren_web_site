@@ -58,26 +58,23 @@ class News extends BaseController
         $detail = $articleModel->find($id);
 
         if (!$detail) {
-            $this->redirect('/news.html');
-            return;
-        }
-
-        if (($detail['target'] ?? '') === 'merged_article' && (int) $detail['status'] === 0) {
-            $destination = $detail['link'] ?? '';
-            $match = [];
-            if (preg_match('#^/detail/news([1-9][0-9]*)\.html$#D', $destination, $match) && (int) $match[1] !== $id) {
-                $main = $articleModel->find((int) $match[1], 'status, delete_time, target');
-                if ($main && (int) $main['status'] === 1 && $main['delete_time'] === null && $main['target'] !== 'merged_article') {
-                    $query = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_QUERY);
-                    $this->redirect($destination . ($query ? '?' . $query : ''), 301);
-                }
+            $destination = $articleModel->mergedTarget($id);
+            if ($destination) {
+                $query = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_QUERY);
+                $this->redirect($destination . ($query ? '?' . $query : ''), 301);
             }
             http_response_code(404);
             $this->render('error/404', ['page_title' => '404']);
             return;
         }
-
         $articleModel->incrementBrowse($id);
+        $this->renderArticle($detail);
+    }
+
+    public function renderArticle(array $detail)
+    {
+        $articleModel = new CmsArticle();
+        $id = (int)$detail['id'];
         $prevNext = $articleModel->getPrevNext($id, $detail['nav_id'] ?? 0);
 
         $navModel = new CmsNav();
@@ -92,7 +89,9 @@ class News extends BaseController
             $description = trim(preg_replace('/\s+/u', ' ', $plain) ?? '');
             if ($description !== '') break;
         }
-        if (mb_strlen($description) > 160) $description = mb_substr($description, 0, 159) . '…';
+        $image = ($detail['share_image'] ?? '') ?: ($detail['image'] ?? '');
+        $title = trim($detail['seo_title'] ?? '') ?: $this->seoTitle($detail['title']);
+        if (empty($detail['seo_content']) && mb_strlen($description) > 160) $description = mb_substr($description, 0, 159) . '…';
 
         $this->render('news/detail', array_merge($this->getNewsSidebar(), [
             'detail'     => $detail,
@@ -103,22 +102,22 @@ class News extends BaseController
             'banner'     => ($currentNav['image'] ?? '') ?: (($parentNav['image'] ?? '') ?: '/upload/20240510/bacfd59f43877ced86eca6d241385b84.jpg'),
             'p_active'   => 6,
             'canonical_url' => $this->siteUrl('/detail/news' . $id . '.html'),
-            'page_title'      => $detail['seo_title'] ?: $this->seoTitle($detail['title']),
+            'page_title'      => $title,
             'page_keywords'   => $detail['seo_keyword'] ?? '',
             'page_description'=> $description,
             'page_type'       => 'article',
-            'page_image'      => $detail['image'] ?? '',
+            'page_image'      => $image,
             'structured_data' => array_merge([
                 [
                     '@context' => 'https://schema.org',
                     '@type' => 'Article',
                     'mainEntityOfPage' => $this->currentUrl(),
-                    'headline' => $detail['title'],
+                    'headline' => trim($detail['seo_title'] ?? '') ?: $detail['title'],
                     'datePublished' => date(DATE_ATOM, (int)$detail['create_time']),
                     'dateModified' => date(DATE_ATOM, max((int) $detail['create_time'], (int) $detail['update_time'])),
                     'author' => ['@type' => 'Organization', 'name' => $this->siteConfig['company_name'] ?? '广东众人搬家起重吊装有限公司'],
                     'publisher' => ['@id' => $this->siteUrl('/#organization')],
-                    'image' => $this->absoluteUrl($detail['image'] ?? ''),
+                    'image' => $this->absoluteUrl($image),
                     'description' => $description,
                     'inLanguage' => 'zh-CN',
                 ],

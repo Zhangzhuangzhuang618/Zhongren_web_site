@@ -116,6 +116,7 @@ class App
             '/search'              => 'index/search/index',
             '/faq'                 => 'index/faq/index',
             '/pricing'             => 'index/index/pricing',
+            '/content-image/:token' => 'index/contentImage/show',
             '/sitemap.xml'         => 'index/sitemap/index',
             '/PageSearch'          => 'index/search/productSearch',
             '/GetList'             => 'index/products/productSearch',
@@ -150,6 +151,10 @@ class App
         $staticRoutes['/' . $adminPath . '/settings']      = 'index/admin/settings';
         $staticRoutes['/' . $adminPath . '/settingsSave']  = 'index/admin/settingsSave';
         $staticRoutes['/' . $adminPath . '/upload']        = 'index/admin/upload';
+
+        foreach (['contentPreview','contentHistory','editorSession','assets','publicationCheck','workflow','workAction'] as $action) {
+            $staticRoutes['/' . $adminPath . '/' . $action] = 'index/admin/' . $action;
+        }
 
         foreach ($staticRoutes as $route => $handler) {
             $this->routes[$route] = $handler;

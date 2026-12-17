@@ -12,6 +12,7 @@ return [
         'site_url' => 'https://www.zrbanjia.com',
         'admin_path' => 'webadmini',
     ],
+    'workflow' => ['team'=>false,'require_review'=>false,'blocks'=>false,'merge'=>false,'batch'=>false,'schedule'=>false],
     'admin' => [
         'username' => 'admin',
         // 在命令行执行 password_hash('你的新密码', PASSWORD_DEFAULT) 后填入结果。
