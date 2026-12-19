@@ -3,4 +3,4 @@
     <div id="modal-body"></div>
     <footer id="modal-actions"></footer>
 </dialog>
-<script src="/static/admin/studio.js?v=8" defer></script>
+<script src="/static/admin/studio.js?v=9" defer></script>

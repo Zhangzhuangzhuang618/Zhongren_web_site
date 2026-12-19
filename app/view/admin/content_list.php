@@ -3,9 +3,10 @@ $stages = ['draft'=>'新草稿','live'=>'已发布','changed'=>'已发布，有�
 $search = fn($name) => $this->e($filter[$name] ?? '');
 $link = fn($keys) => $this->e('?' . http_build_query($keys + $filter));
 $edit = $this->url('/'.$kind.'Edit');
+$newUrl = $edit . ($filter ? $link(['id'=>0, 'filter_id'=>$filter['id'] ?? '']) : '');
 ?>
 <link rel="stylesheet" href="/static/admin/studio.css?v=4">
-<div class="title-row"><h1><?= $label ?> <small><?= $results['total'] ?> 条</small></h1><a class="button primary" href="<?= $edit ?>">＋ 新增<?= $label ?></a></div>
+<div class="title-row"><h1><?= $label ?> <small><?= $results['total'] ?> 条</small></h1><a class="button primary" href="<?= $newUrl ?>">＋ 新增<?= $label ?></a></div>
 <form class="filters panel" method="get">
     <input name="id" type="number" placeholder="编号" aria-label="编号" min="1" value="<?= $search('id') ?>">
     <input name="q" placeholder="搜索标题、摘要或正文" aria-label="关键词" value="<?= $search('q') ?>">

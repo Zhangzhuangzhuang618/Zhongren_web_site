@@ -421,6 +421,10 @@ class Admin extends BaseController
             $push = (new BaiduUrlPush($this->config['baidu_push'] ?? []))->submit($record['url']);
             if ($push['attempted']) $record['notice'] = $push['success'] ? '百度推送成功。' : '百度推送未成功，内容已正常发布。';
         }
+        if ($action === 'publish') {
+            $label = $kind === 'case' ? '服务案例' : '新闻资讯';
+            $this->setFlash($label . ' #' . $record['id'] . ' 发布成功。' . ($record['notice'] ?? ''));
+        }
         $this->json($record);
     }
 

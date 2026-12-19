@@ -260,8 +260,13 @@
         form.inert=true;
         try {
             record=await post(action,{...params,confirm:1});
+            if (action==='publish') {
+                window.onbeforeunload=null;
+                location.replace($('#back-to-list').href);
+                return;
+            }
             changed=false;close();loadFields();
-            notice((action==='publish'?'已发布。':'已恢复为工作稿，公开版未变。')+(record.notice||''));
+            notice('已恢复为工作稿，公开版未变。'+(record.notice||''));
             if ($('#versions').open) await historyList();
         } catch(err) {
             if (action==='publish' && err.status===422) {

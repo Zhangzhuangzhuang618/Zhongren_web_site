@@ -4,7 +4,7 @@
     data-base="<?= $this->e($this->path) ?>" data-record="<?= $this->e(json_encode($record,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)) ?>">
     <?= $this->csrfInput() ?>
     <header class="studio-head">
-        <div><a href="<?= $this->e($backUrl) ?>">‹ 返回列表</a>　众人搬家 / <?= $label ?> <b id="doc-id"></b>
+        <div><a id="back-to-list" href="<?= $this->e($backUrl) ?>">‹ 返回列表</a>　众人搬家 / <?= $label ?> <b id="doc-id"></b>
             <div class="doc-info"><span id="stage"></span>　<span id="saved" role="status"></span></div>
         </div>
         <div>

@@ -118,7 +118,10 @@ async function testToolbar(page,context,base){
     assert.equal(await body.locator('td').textContent(),'表格');
     await click('整页预览');
     await page.frameLocator('.preview-area iframe').locator('h3').filter({hasText:'排版'}).first().waitFor();
-    await page.goto(base+'/test-admin/articleEdit');
+    const filtered=base+'/test-admin/articles?stage=live&page=2';
+    await page.goto(filtered);
+    await page.getByRole('link',{name:'＋ 新增新闻资讯'}).click();
+    await body.waitFor();
     await page.locator('[name=title]').fill('段落排版兼容测试');
     await page.locator('[name=nav_id]').selectOption('11');
     await click('HTML 编辑');
@@ -131,6 +134,8 @@ async function testToolbar(page,context,base){
     await source.fill('<p style="font-kerning:auto" onclick="bad()">测试段落</p>');
     await publish();
     await page.locator('#update-note').filter({hasText:'发布未通过，草稿已保留'}).waitFor();
+    assert.equal(new URL(page.url()).pathname,'/test-admin/articleEdit');
+    assert.match(await source.inputValue(),/测试段落/);
     assert.equal(await page.getByText('重试保存').count(),0);
     await source.fill('<p style="font-kerning:auto;text-indent:2em"><strong>测试段落</strong><a href="/pricing.html">报价</a></p>');
     await click('整页预览');
@@ -138,9 +143,14 @@ async function testToolbar(page,context,base){
     await paragraph.locator('strong').waitFor();
     assert.equal(await paragraph.getAttribute('style'),'text-indent:2em');
     await click('返回编辑');
+    const articleId=new URL(page.url()).searchParams.get('id');
     await publish();
-    await page.locator('#update-note').filter({hasText:'已发布'}).waitFor();
-    assert.match(await source.inputValue(),/<p style="text-indent:2em"><strong>测试段落<\/strong><a href="\/pricing.html">报价<\/a><\/p>/);
+    await page.locator('.notice.success').filter({hasText:'新闻资讯 #'+articleId+' 发布成功'}).waitFor();
+    assert.equal(page.url(),filtered);
+    assert.equal(await page.locator('[name=stage]').inputValue(),'live');
+    assert.match(await (await fetch(base+'/detail/news'+articleId+'.html')).text(),/<p style="text-indent:2em"><strong>测试段落<\/strong><a href="\/pricing.html">报价<\/a><\/p>/);
+    await page.reload();
+    assert.equal(await page.getByText(/发布成功/).count(),0);
     await page.goto(base+'/test-admin/caseEdit?id=1');
     await select(sample);await click('加粗');
     assert.equal(await body.locator('b,strong').textContent(),'选中这段');
@@ -288,7 +298,8 @@ async function testToolbar(page,context,base){
     page.removeAllListeners('dialog');
     await page.locator('#modal-actions input').check();
     await page.getByText('确认发布',{exact:true}).click();
-    await page.locator('#update-note').filter({hasText:'已发布'}).waitFor();
+    await page.locator('.notice.success').filter({hasText:'服务案例 #1 发布成功'}).waitFor();
+    assert.equal(page.url(),base+'/test-admin/casesManage');
     assert.equal((await anon.request.get(base+imageUrl)).status(),200);
     await anon.close();
     await publicPage.goto(base+'/detail_cases1.html');
@@ -296,6 +307,8 @@ async function testToolbar(page,context,base){
     assert.equal(await publicPage.locator('.case-article-body figure img').count(),3);
     await publicPage.close();
     // Reopen a saved case and add another image without selecting a new cover.
+    await page.locator('article[data-id="1"]').getByText('编辑',{exact:true}).click();
+    await canvas.locator('figure img').first().waitFor();
     const savedCover = await page.locator('[name=image]').inputValue();
     await canvas.locator('body').click();
     await canvas.locator('body').press('ControlOrMeta+End');
@@ -445,7 +458,8 @@ async function testToolbar(page,context,base){
     page.removeAllListeners('dialog');
     await page.locator('#modal-actions input').check();
     await page.getByText('确认发布',{exact:true}).click();
-    await page.locator('#update-note').filter({hasText:'已发布'}).waitFor();
+    await page.locator('.notice.success').filter({hasText:'服务案例 #'+newID+' 发布成功'}).waitFor();
+    assert.equal(page.url(),base+'/test-admin/casesManage');
     assert.equal((await fetch(base+privateImage)).status,200);
     assert.match(await (await fetch(newPath)).text(),/断线保留测试/);
     assert((await (await fetch(base+'/sitemap.xml')).text()).includes('/detail_cases'+newID+'.html'));
