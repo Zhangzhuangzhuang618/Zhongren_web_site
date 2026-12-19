@@ -109,6 +109,8 @@ final class EditorContent
             foreach ($node->attributes as $attr) {
                 $name = $attr->name;
                 $value = $attr->value;
+                if ($tag === 'th' && $name === 'scope' && in_array(strtolower($value), ['col','row','colgroup','rowgroup'], true)) continue;
+                if ($name === 'id' && in_array($tag, ['h2','h3'], true) && preg_match('/^[a-z][a-z0-9_-]*$/iD', $value)) continue;
                 if ($tag === 'img' && in_array($name,['src','alt','width','height','loading','decoding'],true)) continue;
                 if ($tag === 'a' && $name === 'href' && preg_match('~^(?:https?://|/(?!/)|#|tel:|mailto:)[^\s\\\\]+$~iD',$value)) continue;
                 if ($tag === 'a' && in_array($name,['target','rel'],true)) continue;

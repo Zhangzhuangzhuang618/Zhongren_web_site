@@ -40,18 +40,21 @@ foreach (['article','case'] as $kind) {
     $table=$model->getTable();
     $fields=EditorContent::fields(['title'=>'测试草稿','nav_id'=>$kind==='case'?9:11,'content'=>'<p>测试 &amp; 图文</p>']);
     $save=fn($id,$rev,$data)=>$service->change($id,$rev,'save',$data,'测试');
-    $rich='<h2>项目情况</h2><p style="text-indent: 2em; mso-line-height-rule: exactly; text-align: left;">'
+    $tableHtml='<table><thead><tr><th scope="col">路线</th></tr></thead><tbody><tr><th scope="row">天河到番禺</th></tr></tbody></table>';
+    $rich=$tableHtml.'<h2 id="quote-omissions">项目情况</h2><p style="text-indent: 2em; mso-line-height-rule: exactly; text-align: left;">'
         .'<strong>正文</strong><a href="https://example.com/notice">公示</a></p>'
         .'<p style="background:url(https://example.com/bg);color:var(--ink)"><img src="/static/home/images/icon_line.jpg" alt="现场"></p>';
     $draft=$save(0,0,array_merge($fields,['title'=>'格式测试'.$kind,'content'=>$rich]));
     $preview=$service->preview($draft['id'],1)['content'];
     check($service->item($draft['id'])['fields']['content']===$rich,'preview preserves original draft');
-    check(strpos($preview,'<h2>项目情况</h2>')!==false && strpos($preview,'<strong>正文</strong><a href="https://example.com/notice">公示</a>')!==false,'preserve heading, bold and link');
+    check(strpos($preview,$tableHtml)!==false,'keep row and column headers in preview');
+    check(strpos($preview,'<h2 id="quote-omissions">项目情况</h2>')!==false && strpos($preview,'<strong>正文</strong><a href="https://example.com/notice">公示</a>')!==false,'preserve heading, bold and link');
     check(strpos($preview,'text-indent: 2em')!==false && strpos($preview,'text-align: left')!==false && strpos($preview,'mso-')===false,'filter individual styles');
     check(strpos($preview,'<p><img src="/static/home/images/icon_line.jpg" alt="现场"></p>')!==false,'drop unsupported styles without losing image');
     $service->change($draft['id'],1,'publish',['privacy'=>'1'],'测试');
     check($model->find($draft['id'])['content']===$preview,'published content matches preview');
-    foreach (['<p style="mso-foo:1" onclick="bad()">正文</p>','<p style="mso-foo:1"><a href="javascript:bad()">链接</a></p>'] as $bad) {
+    foreach (['<p scope="col">正文</p>','<table><tr><th scope="invalid">表头</th></tr></table>',
+              '<p style="mso-foo:1" onclick="bad()">正文</p>','<p style="mso-foo:1"><a href="javascript:bad()">链接</a></p>'] as $bad) {
         $unsafe=$save(0,0,array_merge($fields,['content'=>$bad]));
         denied(fn()=>$service->preview($unsafe['id'],1),InvalidArgumentException::class);
         denied(fn()=>$service->change($unsafe['id'],1,'publish',['privacy'=>'1'],'测试'),InvalidArgumentException::class);

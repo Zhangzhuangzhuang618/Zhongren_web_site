@@ -19,6 +19,34 @@ async function testToolbar(page,context,base){
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await context.request.post(base+'/test-admin/login',{form:{username:'test',password:'test-password'}});
+    // A list preview must not turn a published CRLF article into an edited draft.
+    const saves=[];
+    page.on('request',r=>{if(r.url().endsWith('/articleSave'))saves.push(r.method());});
+    const previewTable=async text=>{
+      await page.goto(base+'/test-admin/articles?id=4');
+      const row=page.locator('article[data-id="4"]');
+      await row.getByText('预览',{exact:true}).click();
+      const preview=page.frameLocator('.preview-area iframe');
+      await preview.locator('th[scope="col"]').filter({hasText:'路线'}).waitFor();
+      await preview.getByText(text,{exact:true}).waitFor();
+      await click('手机 375');
+      assert.equal(await preview.locator('th[scope="row"]').textContent(),'天河到番禺');
+      await click('返回编辑');
+    };
+    await previewTable('测试路线');
+    assert.doesNotMatch(await page.locator('#stage').textContent(),/有修改/);
+    assert.deepEqual(saves,[]);
+    await click('整页预览');
+    await page.frameLocator('.preview-area iframe').getByText('测试路线',{exact:true}).waitFor();
+    await click('返回编辑');
+    assert.deepEqual(saves,[]);
+    await body.locator('p').evaluate(p=>p.textContent='改稿路线');
+    await click('存草稿');
+    await page.locator('#update-note').filter({hasText:'草稿已保存'}).waitFor();
+    saves.length=0;
+    await previewTable('改稿路线');
+    assert.deepEqual(saves,[]);
+    assert.match(await (await fetch(base+'/detail/news4.html')).text(),/测试路线/);
     await page.goto(base+'/test-admin/articleEdit?id=1');
     const sample='<p>选中这段</p><p>末段不变</p>';
     for(const [label,selector] of [['小标题','h2'],['次级标题','h3'],['引用','blockquote'],['加粗','b,strong'],['斜体','i,em'],['编号列表','ol li'],['项目列表','ul li']]){

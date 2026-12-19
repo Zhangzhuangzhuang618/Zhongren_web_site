@@ -175,7 +175,8 @@
         if (locked || conflict) throw new Error('请先处理版本冲突或等待当前操作完成。');
         while (saving) await saving;
         const fields=values();
-        const untouched=Object.keys(labels).every(k=> String(record.fields[k])===fields[k]);
+        // Textareas use LF even when the saved article uses CRLF.
+        const untouched=Object.keys(labels).every(k=>String(record.fields[k]).replace(/\r\n?/g,'\n')===fields[k]);
         if (!changed && !force && record.id && untouched && !pending()) return;
         clearTimers();
         const serial=stamp;
@@ -285,9 +286,10 @@
         }
     }
     $('#versions').ontoggle=()=>{if($('#versions').open)historyList().catch(failed);};
-    $('#view').onclick=async()=>{
+    async function preview(savedOnly=false) {
         try {
-            await save();
+            // The list link opens an existing revision and must never submit the edit form.
+            if (!savedOnly) await save();
             if(changed) throw new Error('有更新的输入，请再次预览。');
             open('草稿预览');modal.classList.add('wide');
             const frame=make('iframe');frame.title='官网整页预览';
@@ -311,7 +313,8 @@
             frame.src=base+'/contentPreview?kind='+kind+'&id='+record.id+'&revision='+record.revision;
             show(1440);
         } catch(e){failed(e);}
-    };
+    }
+    $('#view').onclick=()=>preview();
     function setCover(src) {
         field('image').value=src;coverPending=false;field('cover_image').value='';
         cover();editor.dispatchEvent(new Event('refresh-snippet'));schedule();
@@ -344,6 +347,6 @@
         note.append(button('移除未上传项',()=>{coverPending=false;schedule();notice('');}));
     }
     paint();
-    if(location.hash==='#preview') $('#view').click();
+    if(record.id && location.hash==='#preview') preview(true);
     if(location.hash==='#history') $('#versions').open=true;
 })();
