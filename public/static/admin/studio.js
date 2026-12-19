@@ -24,6 +24,39 @@
         return data;
     }
     const list = $('.docs');
+    const modal = $('#studio-modal'), body = $('#modal-body'), actions = $('#modal-actions');
+    function open(title) {
+        body.replaceChildren();actions.replaceChildren();
+        $('#modal-title').textContent = title;
+        modal.classList.remove('wide');
+        if (!modal.open) modal.showModal();
+    }
+    const close = () => modal.close();
+    $('#close-modal').onclick = close;
+    modal.addEventListener('close',()=>{if (!modal.open) body.replaceChildren();});
+    function showPreview(url,fields) {
+        open(list ? '内容预览' : '草稿预览');modal.classList.add('wide');
+        const frame=make('iframe');frame.title='官网整页预览';
+        frame.setAttribute('sandbox','allow-same-origin');
+        const area=make('div');area.className='preview-area';area.append(frame);
+        const card=make('article');card.className='list-preview';card.hidden=true;
+        if (/^\/(static|content-image|upload)\//.test(fields.image)) {
+            const img=make('img');img.src=fields.image;card.append(img);
+        }
+        card.append(make('h2',fields.title),make('p',fields.sketch));
+        body.append(area,card);
+        const show=width=>{
+            area.hidden=!width;card.hidden=!!width;
+            if(!width)return;
+            frame.style.width=width+'px';
+            const zoom=Math.min(1,area.clientWidth/width);
+            frame.style.transform='scale('+zoom+')';
+            frame.style.height=(area.clientHeight/zoom)+'px';
+        };
+        actions.append(button('电脑 1440',()=>show(1440)),button('手机 375',()=>show(375)),button('列表卡片',()=>show(0)),button(list ? '返回列表' : '返回编辑',close,'primary'));
+        frame.src=url;
+        show(1440);
+    }
     if (list) {
         list.addEventListener('click', async e => {
             const b = e.target.closest('button');
@@ -34,6 +67,14 @@
                 return;
             }
             const row = b.closest('article');
+            if (b.dataset.preview) {
+                showPreview(b.dataset.preview, {
+                    title:row.querySelector('h2').textContent,
+                    image:b.dataset.image, sketch:b.dataset.sketch
+                });
+                return;
+            }
+            if (!b.dataset.act) return;
             const message = {offline:'下架后访客将无法查看，保留草稿和发布历史。',trash:'移入回收站后访客将无法查看，可在回收站恢复。',restore:'恢复为未公开稿件，不会自动上线。'};
             if (!confirm(row.querySelector('h2').textContent + '\n' + message[b.dataset.act] + '确认继续？')) return;
             b.disabled = true;
@@ -50,20 +91,11 @@
     let record = JSON.parse(form.dataset.record);
     const labels = {share_image:'分享图',title:'标题',nav_id:'栏目',sort:'排序',sketch:'摘要',image:'封面',content:'正文与配图',seo_title:'搜索标题',seo_keyword:'关键词',seo_content:'搜索描述'};
     const field = name => form.elements.namedItem(name);
-    const status = $('#saved'), note = $('#update-note'), modal = $('#studio-modal'), body = $('#modal-body'), actions = $('#modal-actions');
+    const status = $('#saved'), note = $('#update-note');
     const stage = {draft:'草稿', live:'已发布', changed:'已发布，有修改', offline:'已下架'};
     const date = value => value ? new Date(value*1000).toLocaleString('zh-CN',{hour12:false}) : '';
     let idle, maxWait, saving, conflict, locked=false, coverPending=false, changed=false, stamp=0;
     const editor = $('.case-editor');
-    function open(title) {
-        body.replaceChildren();actions.replaceChildren();
-        $('#modal-title').textContent = title;
-        modal.classList.remove('wide');
-        if (!modal.open) modal.showModal();
-    }
-    const close = () => modal.close();
-    $('#close-modal').onclick = close;
-    modal.addEventListener('close',()=>body.replaceChildren());
     function notice(text, error=false) {
         note.hidden = !text; note.className = error ? 'error' : 'success';
         note.replaceChildren(document.createTextNode(text));
@@ -288,30 +320,10 @@
     $('#versions').ontoggle=()=>{if($('#versions').open)historyList().catch(failed);};
     async function preview(savedOnly=false) {
         try {
-            // The list link opens an existing revision and must never submit the edit form.
+            // Older bookmarks with #preview still open the saved revision.
             if (!savedOnly) await save();
             if(changed) throw new Error('有更新的输入，请再次预览。');
-            open('草稿预览');modal.classList.add('wide');
-            const frame=make('iframe');frame.title='官网整页预览';
-            frame.setAttribute('sandbox','allow-same-origin');
-            const area=make('div');area.className='preview-area';area.append(frame);
-            const card=make('article');card.className='list-preview';card.hidden=true;
-            if (/^\/(static|content-image|upload)\//.test(record.fields.image)) {
-                const img=make('img');img.src=record.fields.image;card.append(img);
-            }
-            card.append(make('h2',record.fields.title),make('p',record.fields.sketch));
-            body.append(area,card);
-            const show=width=>{
-                area.hidden=!width;card.hidden=!!width;
-                if(!width)return;
-                frame.style.width=width+'px';
-                const zoom=Math.min(1,area.clientWidth/width);
-                frame.style.transform='scale('+zoom+')';
-                frame.style.height=(area.clientHeight/zoom)+'px';
-            };
-            actions.append(button('电脑 1440',()=>show(1440)),button('手机 375',()=>show(375)),button('列表卡片',()=>show(0)),button('返回编辑',close,'primary'));
-            frame.src=base+'/contentPreview?kind='+kind+'&id='+record.id+'&revision='+record.revision;
-            show(1440);
+            showPreview(base+'/contentPreview?kind='+kind+'&id='+record.id+'&revision='+record.revision,record.fields);
         } catch(e){failed(e);}
     }
     $('#view').onclick=()=>preview();

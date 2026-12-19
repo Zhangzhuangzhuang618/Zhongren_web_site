@@ -54,9 +54,7 @@
         </section>
     </div>
 </form>
-<dialog id="studio-modal"><header><h2 id="modal-title"></h2><button type="button" id="close-modal" aria-label="关闭">关闭</button></header>
-<div id="modal-body"></div><footer id="modal-actions"></footer></dialog>
-<script src="/static/admin/studio.js?v=7" defer></script>
+<?php include VIEW_PATH.'admin/studio_modal.php'; ?>
 <script src="/static/admin/word-import.js?v=1" defer></script>
 <script src="/static/admin/editor-tools.js?v=3" defer></script>
 <?php include VIEW_PATH.'admin/flow_controls.php'; ?>

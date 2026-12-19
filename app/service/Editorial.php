@@ -104,7 +104,7 @@ final class Editorial
         $total = (int)$this->query('SELECT count(*)' . $sql,$args)->fetchColumn();
         $pages = max(1,(int)ceil($total / 20));
         $page = min($pages, max(1,(int)($filter['page'] ?? 1)));
-        $rows = $this->query('SELECT id,revision,stage,stamp,title,image,nav_id' . $sql
+        $rows = $this->query('SELECT id,revision,stage,stamp,title,image,sketch,nav_id' . $sql
             . ' ORDER BY stamp DESC,id DESC LIMIT 20 OFFSET ' . (($page-1)*20), $args)->fetchAll();
         return compact('rows','total','page','pages');
     }

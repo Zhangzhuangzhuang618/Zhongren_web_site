@@ -4,7 +4,7 @@ $search = fn($name) => $this->e($filter[$name] ?? '');
 $link = fn($keys) => $this->e('?' . http_build_query($keys + $filter));
 $edit = $this->url('/'.$kind.'Edit');
 ?>
-<link rel="stylesheet" href="/static/admin/studio.css?v=1">
+<link rel="stylesheet" href="/static/admin/studio.css?v=4">
 <div class="title-row"><h1><?= $label ?> <small><?= $results['total'] ?> 条</small></h1><a class="button primary" href="<?= $edit ?>">＋ 新增<?= $label ?></a></div>
 <form class="filters panel" method="get">
     <input name="id" type="number" placeholder="编号" aria-label="编号" min="1" value="<?= $search('id') ?>">
@@ -37,7 +37,9 @@ $edit = $this->url('/'.$kind.'Edit');
         原链接已跳转
     <?php else: ?>
         <a class="button primary" href="<?= $url ?>">编辑</a>
-        <a class="button secondary" href="<?= $url ?>#preview">预览</a>
+        <button type="button" class="secondary" aria-haspopup="dialog"
+            data-preview="<?= $this->e($this->url('/contentPreview?'.http_build_query(['kind'=>$kind,'id'=>$id,'revision'=>(int)$r['revision']]))) ?>"
+            data-image="<?= $this->e($r['image'] ?? '') ?>" data-sketch="<?= $this->e($r['sketch'] ?? '') ?>">预览</button>
         <a class="button secondary" href="<?= $url ?>#history">历史</a>
         <?php if (in_array($state,['live','changed'],true)): ?>
         <button data-copy="<?= $this->e($this->contentUrl($editor->path($id))) ?>">复制网址</button>
@@ -54,5 +56,5 @@ $edit = $this->url('/'.$kind.'Edit');
 <?php endfor; ?>
 </nav>
 </section>
-<script src="/static/admin/studio.js?v=5" defer></script>
+<?php include VIEW_PATH.'admin/studio_modal.php'; ?>
 <?php include VIEW_PATH.'admin/flow_controls.php'; ?>

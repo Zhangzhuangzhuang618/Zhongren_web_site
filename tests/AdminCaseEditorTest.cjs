@@ -21,19 +21,26 @@ async function testToolbar(page,context,base){
     await context.request.post(base+'/test-admin/login',{form:{username:'test',password:'test-password'}});
     // A list preview must not turn a published CRLF article into an edited draft.
     const saves=[];
-    page.on('request',r=>{if(r.url().endsWith('/articleSave'))saves.push(r.method());});
+    page.on('request',r=>{if(/\/(article|case)Save$/.test(r.url()))saves.push(r.method());});
     const previewTable=async text=>{
       await page.goto(base+'/test-admin/articles?id=4');
       const row=page.locator('article[data-id="4"]');
-      await row.getByText('预览',{exact:true}).click();
+      await row.getByRole('button',{name:'预览',exact:true}).click();
+      assert.equal(page.url(),base+'/test-admin/articles?id=4');
       const preview=page.frameLocator('.preview-area iframe');
       await preview.locator('th[scope="col"]').filter({hasText:'路线'}).waitFor();
       await preview.getByText(text,{exact:true}).waitFor();
       await click('手机 375');
       assert.equal(await preview.locator('th[scope="row"]').textContent(),'天河到番禺');
-      await click('返回编辑');
+      await click('列表卡片');
+      assert.equal(await page.locator('.list-preview h2').textContent(),'路线报价');
+      await click('返回列表');
+      await page.locator('.preview-area iframe').waitFor({state:'detached'});
+      assert.equal(await page.locator('.filters [name=id]').inputValue(),'4');
     };
     await previewTable('测试路线');
+    await page.getByRole('link',{name:'编辑',exact:true}).click();
+    await page.locator('#stage').filter({hasText:'已发布'}).waitFor();
     assert.doesNotMatch(await page.locator('#stage').textContent(),/有修改/);
     assert.deepEqual(saves,[]);
     await click('整页预览');
@@ -45,8 +52,25 @@ async function testToolbar(page,context,base){
     await page.locator('#update-note').filter({hasText:'草稿已保存'}).waitFor();
     saves.length=0;
     await previewTable('改稿路线');
-    assert.deepEqual(saves,[]);
     assert.match(await (await fetch(base+'/detail/news4.html')).text(),/测试路线/);
+    await page.goto(base+'/test-admin/casesManage?id=1');
+    await click('预览');
+    await page.frameLocator('.preview-area iframe').getByText('原始正文 & 特殊字符',{exact:true}).waitFor();
+    await click('关闭');
+    assert.equal(page.url(),base+'/test-admin/casesManage?id=1');
+    const paged=base+'/test-admin/articles?page=2&stage=live';
+    await page.goto(paged);
+    const middle=page.locator('.docs button[data-preview]').nth(12);
+    await middle.evaluate(b=>b.scrollIntoView({block:'center'}));
+    const y=await page.evaluate(()=>window.scrollY);
+    assert(y>0);
+    await middle.click();
+    await page.locator('dialog[open] .preview-area').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('#studio-modal').waitFor({state:'hidden'});
+    assert.equal(page.url(),paged);
+    assert.equal(await page.evaluate(()=>window.scrollY),y);
+    assert.deepEqual(saves,[]);
     await page.goto(base+'/test-admin/articleEdit?id=1');
     const sample='<p>选中这段</p><p>末段不变</p>';
     for(const [label,selector] of [['小标题','h2'],['次级标题','h3'],['引用','blockquote'],['加粗','b,strong'],['斜体','i,em'],['编号列表','ol li'],['项目列表','ul li']]){
