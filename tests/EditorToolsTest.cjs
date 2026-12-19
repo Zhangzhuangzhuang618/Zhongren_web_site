@@ -39,9 +39,9 @@ const net = require('node:net');
         if(++calls===2)return route.fulfill({status:503,json:{error:'模拟上传中断'}});
         return route.continue();
       });
-      const previewWord=async()=>{
+      const previewWord=async(documentPath=file)=>{
         await click('导入 Word');
-        await pane.locator('input[type=file]').setInputFiles(file);
+        await pane.locator('input[type=file]').setInputFiles(documentPath);
         await click('预览导入');
         await pane.locator('.generated').waitFor();
       };
@@ -139,6 +139,37 @@ const net = require('node:net');
       await page.locator('#saved').filter({hasText:'已保存'}).waitFor();
       await page.reload();
       assert.equal(await canvas.innerHTML(),before,'autosave after undo preserves typed text');
+      // The same Word import is available for both content types. No data is written at preview time.
+      const metaFile=path.join(directory,'metadata.docx');
+      require('node:child_process').execFileSync('php',['tests/WordFixture.php',metaFile,'metadata'],{cwd:root});
+      for(const kind of ['article','case']){
+        await page.goto(base+'/test-admin/'+kind+'Edit');
+        await canvas.waitFor();
+        await page.locator('[name=sketch]').fill('保留手写摘要');
+        await previewWord(metaFile);
+        assert.equal(await pane.getByLabel('标题',{exact:true}).inputValue(),'广州设备搬迁怎么选');
+        assert.equal(await pane.locator('.generated h2').count(),1);
+        assert.equal(await pane.getByLabel('列表摘要').count(),0);
+        await click('取消');
+        assert.equal(await page.locator('[name=title]').inputValue(),'');
+        await previewWord(metaFile);
+        await pane.getByLabel('同时在正文保留原文标题').check();
+        assert.equal(await pane.locator('.generated h2').count(),2);
+        await pane.getByLabel('同时在正文保留原文标题').uncheck();
+        await fill('SEO 标题','核对后的标题');
+        await click('确认导入正文');
+        await canvas.getByText('一、确认作业条件').waitFor();
+        assert.equal(await canvas.locator('h2').count(),1);
+        assert.equal(await page.locator('[name=title]').inputValue(),'广州设备搬迁怎么选');
+        assert.equal(await page.locator('[name=sketch]').inputValue(),'保留手写摘要');
+        assert.equal(await page.locator('[name=seo_title]').inputValue(),'核对后的标题');
+        assert.match(await page.locator('[name=seo_keyword]').inputValue(),/设备搬迁/);
+        assert.match(await page.locator('[name=seo_content]').inputValue(),/^搬迁前/);
+        await click('存草稿');
+        await page.locator('#update-note').filter({hasText:'草稿已保存'}).waitFor();
+        await page.reload();
+        assert.equal(await page.locator('[name=seo_title]').inputValue(),'核对后的标题');
+      }
       assert.deepEqual(errors,[]);
       console.log('PASS: Word import, cancel, private assets, retry, news/cases, consecutive imports, keyboard and toolbar undo/redo, autosave');
       return;

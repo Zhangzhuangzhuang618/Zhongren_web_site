@@ -2,6 +2,19 @@
 // Minimal DOCX parts for the isolated browser test; no customer files.
 $zip = new ZipArchive();
 if ($zip->open($argv[1], ZipArchive::CREATE | ZipArchive::EXCL) !== true) exit(1);
+if (($argv[2] ?? '') === 'metadata') {
+    $zip->addFromString('word/document.xml', <<<'XML'
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
+<w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr><w:r><w:t>广州设备搬迁怎么选</w:t></w:r></w:p>
+<w:p><w:pPr><w:pStyle w:val="Subtitle"/></w:pPr><w:r><w:t>资质核验与起重吊装</w:t></w:r></w:p>
+<w:p><w:r><w:t>搬迁前，先核对设备清单和进场条件。</w:t></w:r></w:p>
+<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>一、确认作业条件</w:t></w:r></w:p>
+</w:body></w:document>
+XML
+    );
+    $zip->close();
+    exit;
+}
 $zip->addFromString('word/document.xml', <<<'XML'
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
     xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"

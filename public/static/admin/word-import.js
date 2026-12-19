@@ -69,6 +69,45 @@
     const attr=(n,key='val')=>Array.from(n?.attributes||[]).find(a=>a.localName===key)?.value;
     const make=tag=>document.createElement(tag);
 
+    const plain=node=>(node?.textContent||'').replace(/\s+/g,' ').trim();
+    function articleFields(content,title,subtitle){
+        // Exclude table cells, source lists and section labels from the lead.
+        const lead=[...content.children].filter(n=>n.localName==='p' && n!==subtitle && !n.querySelector('img'))
+            .map(plain).find(t=>t && !/[<>]|https?:\/\//i.test(t) && !/^(?:图|表)\s*\d/.test(t))||'';
+        const excerpt=limit=>{
+            if(lead.length<=limit)return lead;
+            const prefix=lead.slice(0,limit);
+            const end=prefix.search(/[。！？][^。！？]*$/);
+            if(end>=20)return prefix.slice(0,end+1);
+            const comma=prefix.search(/[，；][^，；]*$/);
+            return (comma>=20?prefix.slice(0,comma):Array.from(lead).slice(0,limit-1).join(''))+'…';
+        };
+        const sub=plain(subtitle).replace(/（[^（）]*）$/,'').replace(/(\d)\s+年/g,'$1年').trim();
+        const topic=title.replace(/(?:怎么选|如何选|怎么收费|多少钱|哪家好)[？?]?$/,'').split(/[：:，,｜|？?！!]/)[0].trim();
+        const words=new Set();
+        if(topic.length>=2 && topic.length<=20)words.add(topic);
+        // Prefer phrases that actually occur near the title, then in section headings.
+        const terms=/(?:广州)?(?:大型)?(?:厂房搬迁|工厂搬迁|企业搬迁|办公室搬迁|设备搬迁|日式搬家|居民搬家|同城搬家|跨市搬家|长途搬家|钢琴搬运|搬家)(?:公司|流程|注意事项|收费标准|费用|报价)?|(?:重型|大型|精密)?设备吊装|起重吊装|精密仪器搬运|家具拆装|打包收纳|资质核验|物品打包|新家还原|收费标准/g;
+        for(const text of [title,sub,lead,...Array.from(content.querySelectorAll('h2,h3'),plain)]){
+            for(const term of text.match(terms)||[]){
+                if(words.size>=5)break;
+                if(![...words].some(w=>w.includes(term)||term.includes(w)))words.add(term);
+            }
+            if(words.size>=5)break;
+        }
+        let seo=title;
+        let detail=sub;
+        if(title.length+sub.length>30){
+            const phrases=[...new Set(sub.match(terms)||[])].slice(0,2);
+            detail=phrases.length?(sub.match(/^\d{4}年/)?.[0]||'')+phrases.join('与'):'';
+        }
+        if(title && detail && !/[<>]/.test(detail) && title.length+detail.length<=32){
+            seo+=(/[？?!！]$/.test(title)?'':/(怎么选|多少钱|哪家好|怎么收费)$/.test(title)?'？':'｜')+detail;
+        }
+        if(seo && !seo.includes('众人搬家') && seo.length<=45)seo+='｜众人搬家';
+        return {title,sketch:excerpt(80),seo_title:seo,seo_keyword:[...words].join('，'),seo_content:excerpt(150)};
+    }
+
     window.readWordDocument=async(file,imageLimit)=>{
         const zip=await archive(file);
         const doc=await zip.xml('document.xml');
@@ -81,9 +120,8 @@
         const definitions=new Map(all(numbering,'abstractNum').map(n=>[attr(n,'abstractNumId'),n]));
         const images=new Map(), warnings=new Set();
         const content=make('div');
-        function paragraphType(p){
-            const props=child(p,'pPr'),id=attr(child(props,'pStyle')),style=styles.get(id);
-            const name=(attr(child(style,'name'))||id||'').replace(/\s/g,'').toLowerCase();
+        let titleNode,subtitle;
+        function paragraphType(props,style,name){
             const defaults=child(style,'pPr');
             const num=child(props,'numPr')||child(defaults,'numPr');
             const numId=attr(child(num,'numId'));
@@ -155,11 +193,17 @@
             let list=null;
             for(const el of n.children){
                 if(el.localName==='p'){
-                    const type=paragraphType(el);
+                    const props=child(el,'pPr'),id=attr(child(props,'pStyle')),style=styles.get(id);
+                    const name=(attr(child(style,'name'))||id||'').replace(/\s/g,'').toLowerCase();
+                    const type=paragraphType(props,style,name);
                     const isList=type==='ul'||type==='ol';
                     const p=make(isList?'li':type);
                     await inline(el,p);
                     if(!p.textContent.trim()&&!p.querySelector('img'))continue;
+                    if(parent===content){
+                        if(/^(title|标题)$/.test(name) && !titleNode)titleNode=p;
+                        if(/^(subtitle|副标题)$/.test(name) && !subtitle)subtitle=p;
+                    }
                     if(isList){
                         if(list?.localName!==type){list=make(type);parent.append(list);}
                         list.append(p);continue;
@@ -189,6 +233,16 @@
         }
         await blocks(body,content);
         if(!content.textContent.trim()&&!images.size)throw new Error('未找到可导入的正文或图片。');
-        return {content,images:[...images.values()],warnings:[...warnings]};
+        const first=content.firstElementChild;
+        const text=plain(first);
+        const matchesFile=text===file.name.replace(/\.docx$/i,'').trim();
+        const onlyHeading=first?.matches('h2') && content.querySelectorAll(':scope > h2').length===1
+            && !/^(?:第[一二三四五六七八九十\d]+[章节]|[一二三四五六七八九十\d]+[、.．])/.test(text);
+        const isTitle=first?.matches('h2,p') && first.nextElementSibling && !first.querySelector('a,img,br')
+            && text && text.length<=100 && !/[<>]/.test(text) && (first===titleNode || onlyHeading || matchesFile);
+        if(isTitle)first.remove();
+        const fields=articleFields(content,isTitle?text:'',subtitle);
+        if(isTitle)content.prepend(first);
+        return {content,images:[...images.values()],warnings:[...warnings],titleNode:isTitle?first:null,fields};
     };
 })();

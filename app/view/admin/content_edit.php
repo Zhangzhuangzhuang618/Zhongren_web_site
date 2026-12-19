@@ -55,6 +55,6 @@
     </div>
 </form>
 <?php include VIEW_PATH.'admin/studio_modal.php'; ?>
-<script src="/static/admin/word-import.js?v=1" defer></script>
-<script src="/static/admin/editor-tools.js?v=3" defer></script>
+<script src="/static/admin/word-import.js?v=2" defer></script>
+<script src="/static/admin/editor-tools.js?v=4" defer></script>
 <?php include VIEW_PATH.'admin/flow_controls.php'; ?>

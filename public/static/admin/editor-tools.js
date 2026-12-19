@@ -95,12 +95,54 @@
         render();
     }
 
+    function wordFields(doc){
+        const existing=make('template');
+        existing.innerHTML=editor.content();
+        if(existing.content.textContent.trim() || existing.content.querySelector('img,table,hr,figure')){
+            body.append(make('p','已有正文，仅追加文档，不修改稿件信息。'));
+            return ()=>{};
+        }
+        const currentTitle=field('title').value.trim();
+        const {content,titleNode,fields:suggestions}=doc;
+        const sameTitle=titleNode && (!currentTitle || currentTitle===titleNode.textContent.trim());
+        if(sameTitle)titleNode.remove();
+        if(currentTitle && !sameTitle)suggestions.seo_title=currentTitle;
+        const labels={title:'标题',sketch:'列表摘要',seo_title:'SEO 标题',seo_keyword:'SEO 关键词',seo_content:'SEO 描述'};
+        const edits=[];
+        body.append(make('p','以下内容仅填入空白栏，可修改或清空。请核对摘要、关键词和可公开范围。'));
+        if(!titleNode)body.append(make('p','未识别出独立主标题，首段已保留。请核对标题。','muted'));
+        else if(!sameTitle)body.append(make('p','标题栏已有不同内容，文档首行保留在正文中。','muted'));
+        for(const [key,label] of Object.entries(labels)){
+            if(field(key).value.trim())continue;
+            const control=input(body,label,suggestions[key],['sketch','seo_content'].includes(key)?'area':'text');
+            if(control.localName==='textarea')control.rows=3;
+            edits.push([key,control]);
+        }
+        if(sameTitle){
+            const keep=input(body,'同时在正文保留原文标题','','checkbox');
+            const titleEdit=edits.find(([key])=>key==='title')?.[1];
+            const syncTitle=()=>{
+                const empty=titleEdit && !titleEdit.value.trim();
+                keep.disabled=!!empty;
+                if(keep.checked || empty)content.prepend(titleNode);
+                else titleNode.remove();
+            };
+            keep.onchange=syncTitle;
+            if(titleEdit)titleEdit.oninput=syncTitle;
+        }
+        return ()=>{
+            for(const [key,control] of edits){
+                const value=control.value.trim();
+                if(value && !field(key).value.trim())write(key,value);
+            }
+        };
+    }
     function word(){
         editor.requireVisual();
         open('导入 Word');
         const file=input(body,'选择 Word 文档（.docx，最多 32 MB）','','file');
         file.accept='.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-        body.append(make('p','在本机预览，不上传原文件。确认后追加到正文末尾，不修改标题栏和已有内容。'));
+        body.append(make('p','在本机解析，不上传原文件。空白正文可自动提取标题、摘要和 SEO 信息；已有正文时仅追加。'));
         const info=make('p');info.setAttribute('role','status');body.append(info);
         const urls=[];
         modal.addEventListener('close',()=>{
@@ -112,7 +154,8 @@
             file.disabled=previewButton.disabled=true;
             info.textContent='正在读取正文和图片…';
             try{
-                const {content,images,warnings}=await window.readWordDocument(file.files[0],Number(editor.dataset.limit));
+                const doc=await window.readWordDocument(file.files[0],Number(editor.dataset.limit));
+                const {content,images,warnings}=doc;
                 if(!info.isConnected)return;
                 for(const image of images){
                     const url=URL.createObjectURL(image.file);urls.push(url);
@@ -123,7 +166,8 @@
                     if(!info.isConnected)return;
                 }
                 open('Word 导入预览');
-                body.append(make('b',file.files[0].name),make('p','仅追加正文，不覆盖原稿。请检查文字、图片、表格及可公开范围。'));
+                body.append(make('b',file.files[0].name));
+                const applyFields=wordFields(doc);
                 if(images.length)body.append(make('p','共 '+images.length+' 张不同图片。导入使用内嵌原图，可能包含 Word 中被裁剪或遮挡的部分。请核对后再上传，发布前须在素材库核准。'));
                 for(const warning of warnings)body.append(make('p',warning,'danger'));
                 const progress=make('p');progress.setAttribute('role','status');
@@ -148,6 +192,7 @@
                         if(!progress.isConnected || !modal.open)return;
                         for(const image of images)for(const node of image.nodes)node.src=image.uploaded;
                         editor.appendWord(content.innerHTML,images.length);
+                        applyFields();
                         close();
                         editor.querySelector('.case-canvas').contentDocument.body.focus({preventScroll:true});
                     }catch(e){
