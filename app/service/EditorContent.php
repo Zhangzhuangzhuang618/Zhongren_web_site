@@ -25,17 +25,21 @@ final class EditorContent
         return $html;
     }
 
-    // Keep historical Word/WeChat typography when editing a sentence in an old article.
-    private static function formatting(string $css): bool
+    // Pasted paragraphs often mix supported typography with Office/browser-only CSS.
+    private static function filterFormatting(string $css): string
     {
-        foreach (explode(';',$css) as $rule) {
+        $rules = explode(';',$css);
+        foreach ($rules as $i => $rule) {
             if (trim($rule) === '') continue;
             $parts = explode(':',$rule,2);
-            if (count($parts)!==2 || !preg_match('/^(text-(align|indent|decoration|wrap|wrap-mode)|font-(family|weight|size|style)|color|background(-color)?|white-space|line-height|letter-spacing|box-sizing|word-break|float|height|width|list-style|scrollbar-width|-webkit-font-smoothing|(?:border|padding|margin)(?:-(?:top|right|bottom|left|width|color|style))?)$/iD',trim($parts[0]))) return false;
+            if (count($parts)!==2 || !preg_match('/^(text-(align|indent|decoration|wrap|wrap-mode)|font-(family|weight|size|style)|color|background(-color)?|white-space|line-height|letter-spacing|box-sizing|word-break|float|height|width|list-style|scrollbar-width|-webkit-font-smoothing|(?:border|padding|margin)(?:-(?:top|right|bottom|left|width|color|style))?)$/iD',trim($parts[0]))) {
+                unset($rules[$i]);
+                continue;
+            }
             $value = preg_replace('/\brgba?\([\d.,%\s]+\)/i','',trim($parts[1]));
-            if (!preg_match('/^[\p{L}\d\p{Zs}\s#%.,!"\x27-]*$/uD',$value)) return false;
+            if (!preg_match('/^[\p{L}\d\p{Zs}\s#%.,!"\x27-]*$/uD',$value)) unset($rules[$i]);
         }
-        return true;
+        return implode(';',$rules);
     }
 
     /** Validate visual and HTML edits under the same rules. Serialize only approved markup. */
@@ -93,6 +97,15 @@ final class EditorContent
                 'blockquote','a','img','figure','figcaption','section','aside','pre','code','table','thead','tbody','tr','th','td'],true)) {
                 throw new \InvalidArgumentException("正文中含不支持的标签 <$tag>，请检查 HTML 或使用纯文本粘贴。");
             }
+            // Remove empty styles before iterating the live attribute list.
+            if ($node->hasAttribute('style')) {
+                $css = $node->getAttribute('style');
+                if (!isset($legacyStyles[$css])) {
+                    $filtered = self::filterFormatting($css);
+                    if (trim($filtered, " ;\t\n\r") === '') $node->removeAttribute('style');
+                    elseif ($filtered !== $css) $node->setAttribute('style', $filtered);
+                }
+            }
             foreach ($node->attributes as $attr) {
                 $name = $attr->name;
                 $value = $attr->value;
@@ -100,7 +113,7 @@ final class EditorContent
                 if ($tag === 'a' && $name === 'href' && preg_match('~^(?:https?://|/(?!/)|#|tel:|mailto:)[^\s\\\\]+$~iD',$value)) continue;
                 if ($tag === 'a' && in_array($name,['target','rel'],true)) continue;
                 if ($name === 'align' && in_array($value,['left','center','right','justify'],true)) continue;
-                if ($name === 'style' && (isset($legacyStyles[$value]) || self::formatting($value))) continue;
+                if ($name === 'style') continue;
                 if (in_array($name,['class','valign','cellspacing','face','height','width'],true)
                     && preg_match('/^[\p{L}0-9\s_.%,-]+$/uD',$value)) continue;
                 if ($name === 'title') continue;

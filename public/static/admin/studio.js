@@ -230,7 +230,13 @@
             changed=false;close();loadFields();
             notice((action==='publish'?'已发布。':'已恢复为工作稿，公开版未变。')+(record.notice||''));
             if ($('#versions').open) await historyList();
-        } catch(err) {failed(err);}
+        } catch(err) {
+            if (action==='publish' && err.status===422) {
+                close();
+                notice('发布未通过，草稿已保留。'+err.message,true);
+                note.scrollIntoView({block:'nearest'});
+            } else failed(err);
+        }
         finally {locked=false;form.inert=false;}
     }
     $('#discard').onclick=async()=>{
